@@ -3,9 +3,14 @@ import React from "react";
 interface NotAiLogoProps {
   size?: number;
   className?: string;
+  animate?: boolean;
 }
 
-export function NotAiLogo({ size = 28, className = "" }: NotAiLogoProps) {
+export function NotAiLogo({
+  size = 28,
+  className = "",
+  animate = true,
+}: NotAiLogoProps) {
   return (
     <svg
       width={size}
@@ -16,35 +21,42 @@ export function NotAiLogo({ size = 28, className = "" }: NotAiLogoProps) {
       className={className}
       aria-label="NotAI Logo"
     >
-      {/* Rounded bot-chip frame */}
+      {/* Cardboard-bot shell */}
       <rect
-        x="3"
-        y="5"
-        width="30"
-        height="26"
-        rx="9"
-        fill="#2f2f2f"
-        stroke="#ececec"
-        strokeWidth="2"
+        x="3.5"
+        y="6.5"
+        width="29"
+        height="25"
+        rx="8.5"
+        fill="#171717"
+        stroke="currentColor"
+        strokeOpacity="0.88"
+        strokeWidth="1.9"
       />
-      {/* Antenna / sparkle on top */}
+      {/* Antenna signal */}
       <path
-        d="M18 1.5V5"
+        d="M18 2.2V6.5"
         stroke="#10a37f"
-        strokeWidth="2.2"
+        strokeWidth="2"
         strokeLinecap="round"
       />
-      <circle cx="18" cy="1.8" r="1.6" fill="#10a37f" />
-      {/* Peeking human eyes pretending to be a bot */}
-      <ellipse cx="12.5" cy="16.5" rx="3.2" ry="3.8" fill="#ececec" />
-      <ellipse cx="23.5" cy="16.5" rx="3.2" ry="3.8" fill="#ececec" />
-      <circle cx="13.4" cy="16.8" r="1.5" fill="#171717" />
-      <circle cx="24.4" cy="16.8" r="1.5" fill="#171717" />
-      {/* Smirk / human mouth */}
+      <circle cx="18" cy="2.2" r="1.7" fill="#10a37f" />
+
+      {/* Peeking human eyes inside the mask */}
+      <g className={animate ? "animate-eye-blink" : undefined}>
+        <ellipse cx="13" cy="17.5" rx="3.1" ry="3.7" fill="#ececec" />
+        <ellipse cx="23" cy="17.5" rx="3.1" ry="3.7" fill="#ececec" />
+        <g className={animate ? "animate-eye-glance" : undefined}>
+          <circle cx="13.4" cy="17.7" r="1.5" fill="#141414" />
+          <circle cx="23.4" cy="17.7" r="1.5" fill="#141414" />
+        </g>
+      </g>
+
+      {/* Subtle crooked human smirk */}
       <path
-        d="M13 23.5C15 25.5 21 25.5 23 23"
+        d="M13.5 24.5C15.8 26.2 20.8 26 22.8 23.8"
         stroke="#10a37f"
-        strokeWidth="2.2"
+        strokeWidth="2"
         strokeLinecap="round"
       />
     </svg>

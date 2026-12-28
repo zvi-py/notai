@@ -329,7 +329,7 @@ export function NotAiApp() {
   };
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-white text-zinc-900 dark:bg-[#212121] dark:text-[#ececec] transition-colors">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#fafafa] text-zinc-900 dark:bg-[#212121] dark:text-[#ececec] transition-colors">
       {/* Collapsible Left Sidebar */}
       <Sidebar
         desktopOpen={sidebarOpen}
@@ -357,13 +357,13 @@ export function NotAiApp() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="flex h-13 shrink-0 items-center justify-between border-b border-black/10 px-3 dark:border-white/[0.08] sm:px-4">
+        <header className="flex h-13 shrink-0 items-center justify-between border-b border-black/[0.06] px-3 dark:border-white/[0.06] sm:px-4">
           <div className="flex items-center gap-2">
             {/* Mobile drawer button */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg p-2 text-zinc-600 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/10 md:hidden"
+              className="rounded-lg p-2 text-zinc-600 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/8 md:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -374,7 +374,7 @@ export function NotAiApp() {
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="hidden rounded-lg p-2 text-zinc-600 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/10 md:inline-flex"
+                className="hidden rounded-lg p-2 text-zinc-600 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/8 md:inline-flex"
                 title="Open sidebar"
                 aria-label="Open sidebar"
               >
@@ -383,19 +383,19 @@ export function NotAiApp() {
             )}
 
             <div className="flex items-center gap-2">
-              <NotAiLogo size={22} />
-              <span className="font-semibold tracking-tight text-zinc-950 dark:text-white">
+              <NotAiLogo size={20} />
+              <span className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-white">
                 NotAI
               </span>
-              <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-white/8 dark:text-zinc-300">
-                {mode === "ask" ? "Ask Mode" : "Work Mode"}
+              <span className="font-mono text-[11px] text-zinc-400">
+                · {mode === "ask" ? "ask" : "work"}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <ThemeToggle compact />
-            <div className="flex items-center gap-1.5 rounded-full border border-black/10 bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-900 dark:border-white/10 dark:bg-[#171717] dark:text-[#ececec]">
+            <div className="flex items-center gap-1.5 rounded-full border border-black/10 bg-zinc-50 px-2.5 py-1 font-mono text-xs font-medium text-zinc-900 dark:border-white/10 dark:bg-[#171717] dark:text-[#ececec]">
               <Coins className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
               <span>{profile.credits}</span>
             </div>
@@ -403,7 +403,7 @@ export function NotAiApp() {
             <button
               type="button"
               onClick={() => setMode(mode === "ask" ? "work" : "ask")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/15 bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-900 transition hover:bg-zinc-200 dark:border-white/15 dark:bg-[#171717] dark:text-[#ececec] dark:hover:bg-[#2a2a2a]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-900 transition hover:bg-zinc-100 dark:border-white/10 dark:bg-[#171717] dark:text-[#ececec] dark:hover:bg-[#262626]"
             >
               {mode === "ask" ? (
                 <>
