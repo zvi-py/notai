@@ -35,6 +35,8 @@ interface SidebarProps {
   onToggleNoWorkers: () => void;
   simulateEmptyQueue: boolean;
   onToggleEmptyQueue: () => void;
+  liveTabsOnly: boolean;
+  onToggleLiveTabsOnly: () => void;
   onSetZeroCredits: () => void;
   onResetMockData: () => void;
 }
@@ -55,6 +57,8 @@ export function Sidebar({
   onToggleNoWorkers,
   simulateEmptyQueue,
   onToggleEmptyQueue,
+  liveTabsOnly,
+  onToggleLiveTabsOnly,
   onSetZeroCredits,
   onResetMockData,
 }: SidebarProps) {
@@ -74,7 +78,7 @@ export function Sidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-black/[0.08] bg-[#f2f2f3] text-zinc-900 transition-all duration-200 dark:border-white/[0.06] dark:bg-[#171717] dark:text-[#ececec] md:static ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-black/[0.08] bg-[#eeece6] text-zinc-900 transition-all duration-200 dark:border-white/[0.06] dark:bg-[#171717] dark:text-[#ececec] md:static ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         } ${
           desktopOpen
@@ -268,6 +272,19 @@ export function Sidebar({
               {simulateEmptyQueue
                 ? "Empty Queue: ON (Practice)"
                 : "Simulate Empty Queue"}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleLiveTabsOnly}
+              className={`w-full rounded-lg px-2 py-1 text-[11px] transition ${
+                liveTabsOnly
+                  ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200"
+                  : "bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10"
+              }`}
+            >
+              {liveTabsOnly
+                ? "Two-Tab Mode Only: ON"
+                : "Two-Tab Live Sync (Auto)"}
             </button>
           </div>
         )}

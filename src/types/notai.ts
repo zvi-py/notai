@@ -50,6 +50,7 @@ export interface WorkQueueItem {
   type: PromptType;
   content: string;
   isPractice: boolean;
+  isLivePeer?: boolean;
   rewardCredits: 1 | 2;
 }
 

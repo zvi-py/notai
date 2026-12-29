@@ -298,6 +298,13 @@ function WorkPromptCard({
               {currentPrompt.rewardCredits} cr
             </span>
 
+            {currentPrompt.isLivePeer && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                Live Tab Request
+              </span>
+            )}
+
             {currentPrompt.isPractice && (
               <span className="rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                 Practice ({practiceUsedToday + 1}/3 today)

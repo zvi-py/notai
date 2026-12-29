@@ -3,10 +3,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #fafafa;
-  --sidebar: #f2f2f3;
+  --background: #f7f6f2;
+  --sidebar: #eeece6;
   --surface: #ffffff;
-  --foreground: #141414;
+  --foreground: #18181b;
   --muted: #52525b;
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -43,11 +43,10 @@ html:not(.dark) {
   color-scheme: light;
 }
 
-/* Choreographed motion primitives */
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -58,7 +57,7 @@ html:not(.dark) {
 @keyframes popSpring {
   0% {
     opacity: 0;
-    transform: scale(0.92) translateY(6px);
+    transform: scale(0.94) translateY(5px);
   }
   65% {
     opacity: 1;
@@ -73,11 +72,11 @@ html:not(.dark) {
 @keyframes breatheDot {
   0%,
   100% {
-    transform: scale(0.85);
+    transform: scale(0.86);
     opacity: 0.55;
   }
   50% {
-    transform: scale(1.18);
+    transform: scale(1.16);
     opacity: 1;
   }
 }
@@ -152,11 +151,11 @@ html:not(.dark) {
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp 0.42s var(--ease-spring) both;
+  animation: fadeInUp 0.38s var(--ease-spring) both;
 }
 
 .animate-pop-spring {
-  animation: popSpring 0.36s var(--ease-spring) both;
+  animation: popSpring 0.34s var(--ease-spring) both;
 }
 
 .animate-breathe-dot {
@@ -201,7 +200,6 @@ html:not(.dark) {
   }
 }
 
-/* Subtle scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

@@ -12,7 +12,7 @@ interface ScenarioMeta {
   type: "drawing" | "text";
   prompt: string;
   worker: string;
-  cost: string;
+  note: string;
   steps?: string[];
 }
 
@@ -23,7 +23,7 @@ const SCENARIOS: ScenarioMeta[] = [
     type: "drawing",
     prompt: "Draw me a Christmas tree",
     worker: "CrispyWaffle17",
-    cost: "2 credits",
+    note: "drawn with a laptop trackpad, sorry",
   },
   {
     id: "homework",
@@ -31,11 +31,11 @@ const SCENARIOS: ScenarioMeta[] = [
     type: "text",
     prompt: "Explain my homework badly: how does photosynthesis work?",
     worker: "AnxiousPigeon09",
-    cost: "1 credit",
+    note: "failed bio twice, hope this helps",
     steps: [
-      "Plants basically just sit outside all day sunbathing and drinking dirt juice until they coug",
-      "Plants basically just sit outside all day sunbathing and drinking dirt juice until they ",
-      "Plants basically just sit outside all day sunbathing and drinking dirt juice until they cough up oxygen so we don't pass out. Think of leaves as tiny solar-powered salad kitchens.",
+      "Plants basically sit outside all day sunbathing and drinking dirt juice until they coug",
+      "Plants basically sit outside all day sunbathing and drinking dirt juice until they ",
+      "Plants basically sit outside all day sunbathing and drinking dirt juice until they cough up oxygen so we don't pass out. Think of leaves as tiny solar-powered salad kitchens.",
     ],
   },
   {
@@ -44,7 +44,7 @@ const SCENARIOS: ScenarioMeta[] = [
     type: "text",
     prompt: "Roast my outfit idea: neon green Crocs with a velvet tuxedo jacket.",
     worker: "SpicyPenguin99",
-    cost: "1 credit",
+    note: "judging you from my couch",
     steps: [
       "You look like you're attending a royal wedding at 6 PM and power-washing a drivway",
       "You look like you're attending a royal wedding at 6 PM and power-washing a driv",
@@ -53,90 +53,102 @@ const SCENARIOS: ScenarioMeta[] = [
   },
 ];
 
-function AnimatedChristmasTree() {
+function SketchbookChristmasTree() {
   return (
     <svg
-      viewBox="0 0 360 270"
-      className="w-full max-w-[300px] rounded-xl border border-white/10 bg-[#141416]"
-      aria-label="Animated hand-drawn Christmas tree"
+      viewBox="0 0 360 275"
+      className="w-full max-w-[300px] rounded-2xl border border-black/10 bg-[#19191c] shadow-md dark:border-white/10"
+      aria-label="Hand-sketched Christmas tree by a real person"
     >
-      {/* Crooked star */}
+      {/* Subtle sketchbook paper dots */}
+      <pattern
+        id="sketchDots"
+        width="18"
+        height="18"
+        patternUnits="userSpaceOnUse"
+      >
+        <circle cx="2" cy="2" r="0.8" fill="rgba(255,255,255,0.06)" />
+      </pattern>
+      <rect width="360" height="275" fill="url(#sketchDots)" />
+
+      {/* Crooked hand-drawn star */}
       <path
-        d="M180 24 L187 42 L206 43 L191 54 L196 72 L180 61 L164 72 L169 54 L154 43 L173 42 Z"
-        fill="rgba(250, 204, 21, 0.2)"
-        stroke="#facc15"
-        strokeWidth="2.5"
+        d="M178 24 L184 41 L202 42 L188 53 L193 70 L177 59 L161 70 L166 53 L152 42 L171 41 Z"
+        fill="rgba(250, 204, 21, 0.25)"
+        stroke="#fde047"
+        strokeWidth="2.6"
+        strokeLinecap="round"
         strokeLinejoin="round"
         className="animate-draw-line"
         style={
           {
-            "--dash-length": 180,
+            "--dash-length": 190,
             "--draw-duration": "0.5s",
             "--draw-delay": "0.05s",
           } as React.CSSProperties
         }
       />
 
-      {/* Top tier */}
+      {/* Top wobbly bough */}
       <path
-        d="M180 66 C160 95, 136 116, 122 128 C148 124, 212 126, 236 129 C218 112, 198 92, 180 66 Z"
-        fill="rgba(22, 163, 74, 0.25)"
+        d="M179 65 C163 90, 140 112, 123 125 C146 121, 165 127, 184 123 C203 119, 219 127, 234 127 C215 109, 196 89, 179 65 Z"
+        fill="rgba(34, 197, 94, 0.22)"
         stroke="#4ade80"
-        strokeWidth="2.8"
+        strokeWidth="3"
         strokeLinecap="round"
         strokeLinejoin="round"
         className="animate-draw-line"
         style={
           {
-            "--dash-length": 340,
+            "--dash-length": 360,
             "--draw-duration": "0.55s",
             "--draw-delay": "0.35s",
           } as React.CSSProperties
         }
       />
 
-      {/* Middle tier */}
+      {/* Middle wobbly bough */}
       <path
-        d="M178 106 C148 140, 118 162, 98 176 C142 172, 218 172, 260 177 C238 156, 206 133, 178 106 Z"
-        fill="rgba(21, 128, 61, 0.25)"
+        d="M177 104 C150 137, 118 159, 98 173 C128 168, 152 175, 182 171 C212 167, 236 177, 261 175 C235 153, 205 130, 177 104 Z"
+        fill="rgba(22, 163, 74, 0.24)"
         stroke="#4ade80"
-        strokeWidth="2.8"
+        strokeWidth="3"
         strokeLinecap="round"
         strokeLinejoin="round"
         className="animate-draw-line"
         style={
           {
-            "--dash-length": 440,
+            "--dash-length": 460,
             "--draw-duration": "0.6s",
             "--draw-delay": "0.7s",
           } as React.CSSProperties
         }
       />
 
-      {/* Bottom tier */}
+      {/* Bottom wobbly bough */}
       <path
-        d="M180 148 C140 186, 96 210, 78 224 C136 219, 224 218, 282 223 C255 200, 215 176, 180 148 Z"
-        fill="rgba(22, 101, 52, 0.28)"
+        d="M179 146 C142 183, 100 206, 78 221 C116 215, 148 223, 181 219 C218 214, 249 224, 282 221 C254 198, 214 173, 179 146 Z"
+        fill="rgba(21, 128, 61, 0.28)"
         stroke="#4ade80"
-        strokeWidth="2.8"
+        strokeWidth="3"
         strokeLinecap="round"
         strokeLinejoin="round"
         className="animate-draw-line"
         style={
           {
-            "--dash-length": 540,
+            "--dash-length": 560,
             "--draw-duration": "0.65s",
             "--draw-delay": "1.05s",
           } as React.CSSProperties
         }
       />
 
-      {/* Trunk */}
+      {/* Trunk + tiny gift box */}
       <path
-        d="M164 222 L166 250 L196 249 L194 222"
-        fill="rgba(146, 64, 14, 0.35)"
-        stroke="#d97706"
-        strokeWidth="2.5"
+        d="M164 220 L166 250 L195 249 L193 220"
+        fill="rgba(180, 83, 9, 0.35)"
+        stroke="#f59e0b"
+        strokeWidth="2.6"
         strokeLinecap="round"
         className="animate-draw-line"
         style={
@@ -147,14 +159,44 @@ function AnimatedChristmasTree() {
           } as React.CSSProperties
         }
       />
+      <rect
+        x="212"
+        y="229"
+        width="26"
+        height="21"
+        rx="3"
+        fill="rgba(239, 68, 68, 0.3)"
+        stroke="#f87171"
+        strokeWidth="2.2"
+        className="animate-pop-spring"
+        style={{ animationDelay: "1.6s" }}
+      />
+      <path
+        d="M225 229 V250 M212 239 H238"
+        stroke="#fde047"
+        strokeWidth="2"
+        className="animate-pop-spring"
+        style={{ animationDelay: "1.7s" }}
+      />
 
-      {/* Ornaments popping in */}
+      {/* Tinsel garland */}
+      <path
+        d="M138 148 Q180 165 220 144 M114 195 Q178 214 246 191"
+        fill="none"
+        stroke="rgba(253, 224, 71, 0.55)"
+        strokeWidth="2"
+        strokeDasharray="4 4"
+        className="animate-fade-in-up"
+        style={{ animationDelay: "1.75s" }}
+      />
+
+      {/* Ornaments */}
       {[
-        { cx: 164, cy: 110, r: 5.5, fill: "#ef4444", delay: "1.55s" },
-        { cx: 198, cy: 116, r: 5, fill: "#38bdf8", delay: "1.65s" },
-        { cx: 145, cy: 158, r: 6, fill: "#f59e0b", delay: "1.75s" },
+        { cx: 162, cy: 108, r: 5.5, fill: "#ef4444", delay: "1.55s" },
+        { cx: 196, cy: 114, r: 5, fill: "#38bdf8", delay: "1.65s" },
+        { cx: 145, cy: 156, r: 6, fill: "#f59e0b", delay: "1.75s" },
         { cx: 206, cy: 154, r: 5.5, fill: "#ec4899", delay: "1.82s" },
-        { cx: 176, cy: 188, r: 6.5, fill: "#ef4444", delay: "1.9s" },
+        { cx: 176, cy: 186, r: 6.5, fill: "#ef4444", delay: "1.9s" },
         { cx: 132, cy: 204, r: 5.5, fill: "#a855f7", delay: "1.96s" },
         { cx: 232, cy: 203, r: 6, fill: "#38bdf8", delay: "2.02s" },
       ].map((dot, idx) => (
@@ -169,17 +211,18 @@ function AnimatedChristmasTree() {
         />
       ))}
 
+      {/* Handwritten margin doodle note */}
       <text
-        x="232"
-        y="54"
-        fill="#a1a1aa"
+        x="228"
+        y="52"
+        fill="#d4d4d8"
         fontFamily="Comic Sans MS, cursive, sans-serif"
         fontSize="13"
-        transform="rotate(8 232 54)"
+        transform="rotate(7 228 52)"
         className="animate-fade-in-up"
         style={{ animationDelay: "2.15s" }}
       >
-        nailed it
+        nailed it :)
       </text>
     </svg>
   );
@@ -197,17 +240,20 @@ export function LandingPreview() {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-black/10 bg-[#171717] text-[#ececec] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.65)] dark:border-white/[0.08]">
-      {/* Window Chrome */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-[#141414] px-4 py-3">
+    <div className="overflow-hidden rounded-3xl border border-black/10 bg-white text-zinc-900 shadow-[0_24px_70px_-20px_rgba(0,0,0,0.18)] dark:border-white/[0.09] dark:bg-[#171717] dark:text-[#ececec] dark:shadow-[0_28px_80px_-20px_rgba(0,0,0,0.7)]">
+      {/* Friendly Chat Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] bg-zinc-50/80 px-4 py-3 dark:border-white/[0.07] dark:bg-[#1a1a1a] sm:px-5">
         <div className="flex items-center gap-2.5">
-          <NotAiLogo size={20} />
-          <span className="text-xs font-medium tracking-tight text-zinc-200">
-            NotAI
-          </span>
-          <span className="font-mono text-[10px] text-zinc-500">
-            /live-queue
-          </span>
+          <NotAiLogo size={22} />
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold tracking-tight">
+              NotAI Chat
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+              real human online
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1">
@@ -218,16 +264,16 @@ export function LandingPreview() {
                 key={item.id}
                 type="button"
                 onClick={() => selectScenario(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition duration-200 ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition duration-200 ${
                   active
-                    ? "bg-[#2a2a2a] text-white shadow-xs"
-                    : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+                    ? "bg-zinc-900 text-white dark:bg-[#2f2f2f] dark:text-white"
+                    : "text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/6 dark:hover:text-zinc-200"
                 }`}
               >
                 {item.type === "drawing" ? (
-                  <Paintbrush className="h-3 w-3 text-amber-400" />
+                  <Paintbrush className="h-3 w-3 text-amber-500 dark:text-amber-400" />
                 ) : (
-                  <Type className="h-3 w-3 text-zinc-400" />
+                  <Type className="h-3 w-3 opacity-70" />
                 )}
                 {item.chip}
               </button>
@@ -237,16 +283,16 @@ export function LandingPreview() {
           <button
             type="button"
             onClick={() => setRunKey((k) => k + 1)}
-            title="Replay animation"
-            aria-label="Replay animation"
-            className="ml-1 rounded-full p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+            title="Replay"
+            aria-label="Replay conversation"
+            className="ml-1 rounded-full p-1.5 text-zinc-500 transition hover:bg-black/5 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Keyed Chat Stage resets cleanly on scenario switch or replay */}
+      {/* Keyed Conversation Stage */}
       <LandingPreviewStage
         key={`${scenarioId}-${runKey}`}
         scenario={scenario}
@@ -303,7 +349,7 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
           len -= 1;
           setTypedText(fromStr.slice(0, len));
           if (len > toStr.length) {
-            timers.push(setTimeout(step, 38));
+            timers.push(setTimeout(step, 36));
           } else {
             onComplete();
           }
@@ -330,37 +376,31 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
   }, [scenario]);
 
   return (
-    <div className="flex min-h-[340px] flex-col justify-between bg-[#212121] p-5 sm:p-7">
+    <div className="flex min-h-[340px] flex-col justify-between bg-[#fcfbf8] p-5 dark:bg-[#212121] sm:p-7">
       <div className="space-y-6">
         {/* Right-aligned User Bubble */}
         <div className="animate-fade-in-up flex justify-end">
-          <div className="max-w-[82%] space-y-1">
-            <div className="rounded-3xl rounded-br-md bg-[#2f2f2f] px-4 py-2.5 text-sm leading-relaxed text-[#ececec]">
-              {scenario.prompt}
-            </div>
-            <p className="pr-1 text-right font-mono text-[10px] text-zinc-500">
-              {scenario.cost}
-            </p>
+          <div className="max-w-[82%] rounded-3xl rounded-br-md bg-[#eae8e1] px-4 py-2.5 text-sm leading-relaxed text-zinc-900 dark:bg-[#2f2f2f] dark:text-[#ececec]">
+            {scenario.prompt}
           </div>
         </div>
 
-        {/* Left-aligned Fake AI (Human) Reply */}
+        {/* Left-aligned Human Reply */}
         <div className="flex items-start gap-3">
           <div className="mt-0.5 shrink-0">
-            <NotAiLogo size={24} />
+            <NotAiLogo size={26} />
           </div>
 
           <div className="min-w-0 flex-1 space-y-3">
-            {/* Live Queue Status */}
             {phase === "thinking" && (
-              <div className="flex items-center gap-2.5 py-1 text-sm text-zinc-300">
-                <span className="h-2.5 w-2.5 animate-breathe-dot rounded-full bg-[#ececec]" />
+              <div className="flex items-center gap-2.5 py-1 text-sm text-zinc-600 dark:text-zinc-300">
+                <span className="h-2.5 w-2.5 animate-breathe-dot rounded-full bg-zinc-900 dark:bg-[#ececec]" />
                 <span>Thinking…</span>
               </div>
             )}
 
             {phase === "working" && (
-              <div className="flex items-center gap-2.5 py-0.5 text-xs font-medium text-emerald-400">
+              <div className="flex items-center gap-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                 {scenario.type === "drawing" ? (
                   <>
                     <Paintbrush className="h-3.5 w-3.5 animate-nib-sketch" />
@@ -369,13 +409,13 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
                 ) : (
                   <>
                     <span className="flex items-center gap-1">
-                      <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-emerald-400" />
+                      <span className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-emerald-500" />
                       <span
-                        className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-emerald-400"
+                        className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-emerald-500"
                         style={{ animationDelay: "0.15s" }}
                       />
                       <span
-                        className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-emerald-400"
+                        className="h-1.5 w-1.5 animate-typing-dot rounded-full bg-emerald-500"
                         style={{ animationDelay: "0.3s" }}
                       />
                     </span>
@@ -385,28 +425,26 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
               </div>
             )}
 
-            {/* Drawing Canvas Replay */}
             {scenario.type === "drawing" && phase !== "thinking" && (
               <div className="pt-0.5">
-                <AnimatedChristmasTree />
+                <SketchbookChristmasTree />
               </div>
             )}
 
-            {/* Live Human-Typed Text */}
             {scenario.type === "text" && typedText && (
-              <p className="text-[15px] leading-relaxed text-[#ececec]">
+              <p className="text-[15px] leading-relaxed text-zinc-900 dark:text-[#ececec]">
                 {typedText}
                 {phase !== "done" && (
-                  <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-[#ececec]" />
+                  <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-zinc-900 dark:bg-[#ececec]" />
                 )}
               </p>
             )}
 
-            {/* Attribution & Interactive Reactions once delivered */}
             {phase === "done" && (
-              <div className="animate-fade-in-up flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-zinc-400">
-                <span className="mr-2 font-mono text-zinc-500">
-                  answered by {scenario.worker}
+              <div className="animate-fade-in-up flex flex-wrap items-center gap-1.5 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="mr-2">
+                  by <strong className="font-medium text-zinc-800 dark:text-zinc-200">{scenario.worker}</strong>{" "}
+                  <span className="italic opacity-80">({scenario.note})</span>
                 </span>
 
                 <button
@@ -414,10 +452,10 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
                   onClick={() =>
                     setReaction((r) => (r === "funny" ? null : "funny"))
                   }
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition ${
                     reaction === "funny"
-                      ? "bg-white/12 text-white"
-                      : "text-zinc-400 hover:bg-white/6 hover:text-zinc-200"
+                      ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
+                      : "hover:bg-black/5 dark:hover:bg-white/8"
                   }`}
                 >
                   <Laugh className="h-3 w-3" />
@@ -428,10 +466,10 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
                   onClick={() =>
                     setReaction((r) => (r === "great" ? null : "great"))
                   }
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition ${
                     reaction === "great"
-                      ? "bg-white/12 text-white"
-                      : "text-zinc-400 hover:bg-white/6 hover:text-zinc-200"
+                      ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
+                      : "hover:bg-black/5 dark:hover:bg-white/8"
                   }`}
                 >
                   <ThumbsUp className="h-3 w-3" />
@@ -442,10 +480,10 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
                   onClick={() =>
                     setReaction((r) => (r === "bad" ? null : "bad"))
                   }
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition ${
                     reaction === "bad"
-                      ? "bg-white/12 text-white"
-                      : "text-zinc-400 hover:bg-white/6 hover:text-zinc-200"
+                      ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
+                      : "hover:bg-black/5 dark:hover:bg-white/8"
                   }`}
                 >
                   <ThumbsDown className="h-3 w-3" />
@@ -457,12 +495,10 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
         </div>
       </div>
 
-      {/* Quiet ChatGPT-like Composer Footer */}
-      <div className="mt-6 flex items-center justify-between border-t border-white/[0.06] pt-3 text-[11px] text-zinc-500">
+      {/* Natural Input Hint */}
+      <div className="mt-6 flex items-center justify-between border-t border-black/[0.06] pt-3 text-[11px] text-zinc-500 dark:border-white/[0.06] dark:text-zinc-400">
         <span>Real strangers can read this. Don&apos;t share personal info</span>
-        <span className="hidden font-mono text-zinc-400 sm:inline">
-          {phase === "done" ? "delivered" : "live simulation"}
-        </span>
+        <span className="hidden sm:inline">18+ · anonymous</span>
       </div>
     </div>
   );
