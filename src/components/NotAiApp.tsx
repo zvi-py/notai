@@ -37,8 +37,6 @@ import {
   subscribeToLiveQueue,
 } from "@/lib/live-bus";
 import {
-  INITIAL_CHAT_THREADS,
-  INITIAL_USER_PROFILE,
   MOCK_CHRISTMAS_TREE_SVG,
   MOCK_DOODLE_REPLY_SVG,
   MOCK_PRACTICE_QUEUE,
@@ -47,6 +45,13 @@ import {
   MOCK_WORK_QUEUE,
 } from "@/lib/mock-data";
 import { filterAbusiveAndPersonalText } from "@/lib/safety";
+import {
+  getServerTabStateSnapshot,
+  getTabStateSnapshot,
+  resetTabState,
+  subscribeTabState,
+  updateTabState,
+} from "@/lib/session-store";
 import { playClaimSound, playCoinSound, playReplySound } from "@/lib/sound";
 import {
   ChatExchange,
@@ -112,6 +117,10 @@ function pickMockReply(promptText: string, type: PromptType) {
   };
 }
 
+/**
+ * Main NotAI application shell coordinating Ask Mode, Work Mode,
+ * cross-tab live queue sync, session persistence, and anti-loophole guards.
+ */
 export function NotAiApp() {
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode") === "work" ? "work" : "ask";
@@ -133,32 +142,33 @@ export function NotAiApp() {
     getServerIdentitySnapshot
   );
 
+  const tabState = useSyncExternalStore(
+    subscribeTabState,
+    getTabStateSnapshot,
+    getServerTabStateSnapshot
+  );
+
   const liveQueue = useSyncExternalStore(
     subscribeToLiveQueue,
     getLiveQueueSnapshot,
     getServerLiveQueueSnapshot
   );
 
-  const [profileState, setProfileState] = useState<UserProfile>(
-    INITIAL_USER_PROFILE
-  );
   const profile: UserProfile = useMemo(
     () => ({
-      ...profileState,
+      ...tabState.profile,
       id: tabIdentity.id,
       displayName: tabIdentity.displayName,
     }),
-    [profileState, tabIdentity]
+    [tabState.profile, tabIdentity]
   );
 
-  const [threads, setThreads] = useState<ChatThread[]>(INITIAL_CHAT_THREADS);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
-
   const [workQueue, setWorkQueue] = useState<WorkQueueItem[]>(MOCK_WORK_QUEUE);
   const [skippedLiveIds, setSkippedLiveIds] = useState<string[]>([]);
   const [practiceIndex, setPracticeIndex] = useState(0);
 
-  // Demo controls
+  // Demo simulation controls (inside footer flask menu)
   const [simulateNoWorkers, setSimulateNoWorkers] = useState(false);
   const [simulateEmptyQueue, setSimulateEmptyQueue] = useState(false);
   const [liveTabsOnly, setLiveTabsOnly] = useState(false);
@@ -172,11 +182,11 @@ export function NotAiApp() {
     };
   }, []);
 
-  // Merge live cross-tab prompt states into threads cleanly
+  // Merge live cross-tab prompt states into threads
   const syncedThreads: ChatThread[] = useMemo(() => {
-    if (liveQueue.length === 0) return threads;
+    if (liveQueue.length === 0) return tabState.threads;
     const byId = new Map(liveQueue.map((item) => [item.id, item]));
-    return threads.map((thread) => ({
+    return tabState.threads.map((thread) => ({
       ...thread,
       exchanges: thread.exchanges.map((ex) => {
         const live = byId.get(ex.promptId);
@@ -209,7 +219,7 @@ export function NotAiApp() {
         return ex;
       }),
     }));
-  }, [threads, liveQueue]);
+  }, [tabState.threads, liveQueue]);
 
   // Play subtle audio chime when an active prompt gets claimed or answered
   useEffect(() => {
@@ -272,7 +282,7 @@ export function NotAiApp() {
     return null;
   })();
 
-  // Claim a live peer prompt automatically when viewing it in Work Mode
+  // Claim a live peer prompt when viewing it in Work Mode, and release if worker leaves tab
   useEffect(() => {
     if (mode !== "work" || !liveWorkPrompt) return;
     const raw = getLiveQueueSnapshot().find((r) => r.id === liveWorkPrompt.id);
@@ -284,11 +294,28 @@ export function NotAiApp() {
       );
       playClaimSound(muted);
     }
+
+    const releaseOnLeave = () => {
+      releaseLivePrompt(liveWorkPrompt.id, tabIdentity.id);
+    };
+    window.addEventListener("beforeunload", releaseOnLeave);
+    return () => {
+      window.removeEventListener("beforeunload", releaseOnLeave);
+    };
   }, [mode, liveWorkPrompt, tabIdentity.id, tabIdentity.displayName, muted]);
+
+  const handleModeChange = (nextMode: "ask" | "work") => {
+    // Release any active live claim if worker switches back to Ask Mode without submitting
+    if (mode === "work" && nextMode === "ask" && liveWorkPrompt) {
+      releaseLivePrompt(liveWorkPrompt.id, tabIdentity.id);
+    }
+    setMode(nextMode);
+  };
 
   const handleSendPrompt = (rawText: string, type: PromptType) => {
     const cost = type === "drawing" ? 2 : 1;
-    if (profile.credits < cost) return;
+    // Guard against unverified, double-send, or negative credit loopholes
+    if (!ageVerified || isWaitingForReply || profile.credits < cost) return;
 
     const { cleaned: promptText } = filterAbusiveAndPersonalText(rawText);
     const exchangeId = `ex-${Date.now()}`;
@@ -309,37 +336,47 @@ export function NotAiApp() {
 
     prevStatusesRef.current.set(exchangeId, "queued");
 
-    setProfileState((prev) => ({
-      ...prev,
-      credits: Math.max(0, prev.credits - cost),
-    }));
+    updateTabState((prev) => {
+      const existing = prev.threads.find((t) => t.id === targetThreadId);
+      const nextThreads = existing
+        ? prev.threads.map((t) =>
+            t.id === targetThreadId
+              ? { ...t, exchanges: [...t.exchanges, newExchange] }
+              : t
+          )
+        : [
+            {
+              id: targetThreadId,
+              title:
+                promptText.length > 36
+                  ? `${promptText.slice(0, 36)}…`
+                  : promptText,
+              createdAt: "Just now",
+              exchanges: [newExchange],
+            },
+            ...prev.threads,
+          ];
 
-    setThreads((prev) => {
-      const existing = prev.find((t) => t.id === targetThreadId);
-      if (existing) {
-        return prev.map((t) =>
-          t.id === targetThreadId
-            ? { ...t, exchanges: [...t.exchanges, newExchange] }
-            : t
-        );
-      }
-      const newThread: ChatThread = {
-        id: targetThreadId,
-        title:
-          promptText.length > 36
-            ? `${promptText.slice(0, 36)}…`
-            : promptText,
-        createdAt: "Just now",
-        exchanges: [newExchange],
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          credits: Math.max(0, prev.profile.credits - cost),
+        },
+        threads: nextThreads,
       };
-      return [newThread, ...prev];
     });
     setActiveThreadId(targetThreadId);
 
     if (simulateNoWorkers) {
       const t1 = setTimeout(() => {
-        setThreads((prev) =>
-          prev.map((t) =>
+        updateTabState((prev) => ({
+          ...prev,
+          profile: {
+            ...prev.profile,
+            credits: prev.profile.credits + cost,
+          },
+          threads: prev.threads.map((t) =>
             t.id === targetThreadId
               ? {
                   ...t,
@@ -350,9 +387,8 @@ export function NotAiApp() {
                   ),
                 }
               : t
-          )
-        );
-        setProfileState((prev) => ({ ...prev, credits: prev.credits + cost }));
+          ),
+        }));
       }, 1500);
       timersRef.current.push(t1);
       return;
@@ -391,12 +427,18 @@ export function NotAiApp() {
       timersRef.current.push(tFallback);
     }
 
-    // 3-minute auto-timeout refund
+    // 3-minute auto-timeout refund if still unanswered
     const tTimeout = setTimeout(() => {
       const current = getLiveQueueSnapshot().find((r) => r.id === promptId);
       if (current && current.status !== "answered") {
         expireLivePrompt(promptId);
-        setProfileState((prev) => ({ ...prev, credits: prev.credits + cost }));
+        updateTabState((prev) => ({
+          ...prev,
+          profile: {
+            ...prev.profile,
+            credits: prev.profile.credits + cost,
+          },
+        }));
       }
     }, 180000);
     timersRef.current.push(tTimeout);
@@ -407,8 +449,9 @@ export function NotAiApp() {
     exchangeId: string,
     reaction: ReactionType
   ) => {
-    setThreads((prev) =>
-      prev.map((t) =>
+    updateTabState((prev) => ({
+      ...prev,
+      threads: prev.threads.map((t) =>
         t.id === threadId
           ? {
               ...t,
@@ -417,8 +460,8 @@ export function NotAiApp() {
               ),
             }
           : t
-      )
-    );
+      ),
+    }));
   };
 
   const handleReportExchange = (
@@ -427,8 +470,9 @@ export function NotAiApp() {
     reason: string,
     alsoBlock: boolean
   ) => {
-    setThreads((prev) =>
-      prev.map((t) =>
+    updateTabState((prev) => ({
+      ...prev,
+      threads: prev.threads.map((t) =>
         t.id === threadId
           ? {
               ...t,
@@ -444,13 +488,14 @@ export function NotAiApp() {
               ),
             }
           : t
-      )
-    );
+      ),
+    }));
   };
 
   const handleBlockWorker = (threadId: string, exchangeId: string) => {
-    setThreads((prev) =>
-      prev.map((t) =>
+    updateTabState((prev) => ({
+      ...prev,
+      threads: prev.threads.map((t) =>
         t.id === threadId
           ? {
               ...t,
@@ -459,12 +504,15 @@ export function NotAiApp() {
               ),
             }
           : t
-      )
-    );
+      ),
+    }));
   };
 
   const handleDeleteThread = (threadId: string) => {
-    setThreads((prev) => prev.filter((t) => t.id !== threadId));
+    updateTabState((prev) => ({
+      ...prev,
+      threads: prev.threads.filter((t) => t.id !== threadId),
+    }));
     if (activeThreadId === threadId) {
       setActiveThreadId(null);
     }
@@ -483,6 +531,9 @@ export function NotAiApp() {
     item: WorkQueueItem,
     payload: { text?: string; imageUrl?: string }
   ) => {
+    // Enforce daily practice cap (3/day) against double-submit loopholes
+    if (item.isPractice && profile.practiceUsedToday >= 3) return;
+
     const safePayload = {
       ...payload,
       text: payload.text
@@ -491,29 +542,41 @@ export function NotAiApp() {
     };
 
     if (item.isLivePeer) {
-      answerLivePrompt(
+      const delivered = answerLivePrompt(
         item.id,
         tabIdentity.id,
         tabIdentity.displayName,
         safePayload
       );
+      if (!delivered) return;
     }
 
     playCoinSound(muted);
 
-    setProfileState((prev) => ({
-      ...prev,
-      credits: prev.credits + item.rewardCredits,
-      answersCompleted: prev.answersCompleted + 1,
-      practiceUsedToday: item.isPractice
-        ? prev.practiceUsedToday + 1
-        : prev.practiceUsedToday,
-    }));
+    updateTabState((prev) => {
+      const nextStreak = prev.streak + 1;
+      return {
+        ...prev,
+        streak: nextStreak,
+        bestStreak: Math.max(prev.bestStreak, nextStreak),
+        profile: {
+          ...prev.profile,
+          credits: prev.profile.credits + item.rewardCredits,
+          answersCompleted: prev.profile.answersCompleted + 1,
+          practiceUsedToday: item.isPractice
+            ? prev.profile.practiceUsedToday + 1
+            : prev.profile.practiceUsedToday,
+        },
+      };
+    });
     advanceWorkItem(item);
   };
 
   const handleSkipWork = useCallback(
     (item: WorkQueueItem) => {
+      // Skipping or timing out breaks the current shift streak
+      updateTabState((prev) => ({ ...prev, streak: 0 }));
+
       if (item.isLivePeer) {
         releaseLivePrompt(item.id, tabIdentity.id);
         setSkippedLiveIds((prev) => [...prev, item.id]);
@@ -544,8 +607,7 @@ export function NotAiApp() {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
     clearLiveQueue();
-    setProfileState(INITIAL_USER_PROFILE);
-    setThreads(INITIAL_CHAT_THREADS);
+    resetTabState();
     setActiveThreadId(null);
     setWorkQueue(MOCK_WORK_QUEUE);
     setSkippedLiveIds([]);
@@ -564,7 +626,7 @@ export function NotAiApp() {
         onCloseMobile={() => setMobileMenuOpen(false)}
         onToggleCollapse={() => setSidebarOpen((s) => !s)}
         mode={mode}
-        onChangeMode={setMode}
+        onChangeMode={handleModeChange}
         profile={profile}
         threads={syncedThreads}
         activeThreadId={activeThreadId}
@@ -578,8 +640,11 @@ export function NotAiApp() {
         liveTabsOnly={liveTabsOnly}
         onToggleLiveTabsOnly={() => setLiveTabsOnly((v) => !v)}
         onSetZeroCredits={() => {
-          setProfileState((prev) => ({ ...prev, credits: 0 }));
-          setMode("ask");
+          updateTabState((prev) => ({
+            ...prev,
+            profile: { ...prev.profile, credits: 0 },
+          }));
+          handleModeChange("ask");
         }}
         onResetMockData={handleResetMockData}
       />
@@ -628,7 +693,9 @@ export function NotAiApp() {
               type="button"
               onClick={() => setMuted((m) => !m)}
               title={muted ? "Unmute sound effects" : "Mute sound effects"}
-              aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
+              aria-label={
+                muted ? "Unmute sound effects" : "Mute sound effects"
+              }
               className="rounded-full border border-black/10 bg-white/80 p-1.5 text-zinc-600 transition hover:bg-white dark:border-white/15 dark:bg-[#171717] dark:text-zinc-300 dark:hover:bg-[#2a2a2a]"
             >
               {muted ? (
@@ -645,7 +712,7 @@ export function NotAiApp() {
 
             <button
               type="button"
-              onClick={() => setMode(mode === "ask" ? "work" : "ask")}
+              onClick={() => handleModeChange(mode === "ask" ? "work" : "ask")}
               className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3 py-1 text-xs font-medium text-zinc-900 transition hover:bg-white dark:border-white/10 dark:bg-[#171717] dark:text-[#ececec] dark:hover:bg-[#262626]"
             >
               {mode === "ask" ? (
@@ -677,16 +744,18 @@ export function NotAiApp() {
             onReact={handleReact}
             onReport={handleReportExchange}
             onBlockWorker={handleBlockWorker}
-            onStartWorking={() => setMode("work")}
+            onStartWorking={() => handleModeChange("work")}
           />
         ) : (
           <WorkView
             profile={profile}
+            streak={tabState.streak}
+            bestStreak={tabState.bestStreak}
             currentPrompt={currentWorkPrompt}
             onSubmitWork={handleSubmitWork}
             onSkipWork={handleSkipWork}
             onReportPrompt={handleReportWorkPrompt}
-            onBackToAsk={() => setMode("ask")}
+            onBackToAsk={() => handleModeChange("ask")}
           />
         )}
       </div>

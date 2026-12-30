@@ -4,8 +4,16 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Eraser, Pen, Redo2, SunMoon, Trash2, Undo2 } from "lucide-react";
 
 interface DrawingCanvasProps {
-  onChange: (dataUrl: string | null, hasStrokes: boolean) => void;
+  onChange: (dataUrl: string | null, hasEnoughDrawing: boolean) => void;
 }
+
+interface HistorySnapshot {
+  imageData: ImageData;
+  /** Cumulative drawn pointer segments to block 1-dot credit-farming spam */
+  inkPoints: number;
+}
+
+const MIN_INK_POINTS = 14;
 
 const BRUSH_SIZES = [
   { label: "Small", size: 3, dotClass: "h-1.5 w-1.5" },
@@ -13,13 +21,19 @@ const BRUSH_SIZES = [
   { label: "Large", size: 14, dotClass: "h-3.5 w-3.5" },
 ];
 
+/**
+ * HTML5 Canvas drawing studio for Work Mode.
+ * Supports smooth quadratic Bezier strokes, 6 curated colors, pen/eraser,
+ * chalkboard/paper toggle, and a 30-step undo/redo history stack.
+ */
 export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const historyRef = useRef<ImageData[]>([]);
+  const historyRef = useRef<HistorySnapshot[]>([]);
   const historyIndexRef = useRef(0);
   const isDrawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const midPointRef = useRef<{ x: number; y: number } | null>(null);
+  const strokePointsRef = useRef(0);
 
   const [surface, setSurface] = useState<"dark" | "paper">("dark");
   const [tool, setTool] = useState<"pen" | "eraser">("pen");
@@ -48,7 +62,13 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
     setCanRedo(idx < len - 1);
 
     const canvas = canvasRef.current;
-    if (!canvas || idx <= 0) {
+    const currentSnapshot = historyRef.current[idx];
+    const hasEnoughEffort =
+      Boolean(currentSnapshot) &&
+      idx > 0 &&
+      currentSnapshot.inkPoints >= MIN_INK_POINTS;
+
+    if (!canvas || !hasEnoughEffort) {
       onChange(null, false);
     } else {
       onChange(canvas.toDataURL("image/png"), true);
@@ -64,7 +84,12 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
 
     ctx.fillStyle = "#18181b";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    historyRef.current = [ctx.getImageData(0, 0, canvas.width, canvas.height)];
+    historyRef.current = [
+      {
+        imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
+        inkPoints: 0,
+      },
+    ];
     historyIndexRef.current = 0;
     onChange(null, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -77,7 +102,7 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
     if (!ctx) return;
 
     historyIndexRef.current -= 1;
-    ctx.putImageData(historyRef.current[historyIndexRef.current], 0, 0);
+    ctx.putImageData(historyRef.current[historyIndexRef.current].imageData, 0, 0);
     syncHistoryFlags();
   }, [syncHistoryFlags]);
 
@@ -89,11 +114,11 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
     if (!ctx) return;
 
     historyIndexRef.current += 1;
-    ctx.putImageData(historyRef.current[historyIndexRef.current], 0, 0);
+    ctx.putImageData(historyRef.current[historyIndexRef.current].imageData, 0, 0);
     syncHistoryFlags();
   }, [syncHistoryFlags]);
 
-  // Keyboard shortcuts (Ctrl+Z / Cmd+Z undo, Ctrl+Y / Cmd+Shift+Z redo)
+  // Keyboard shortcuts (Ctrl/Cmd+Z undo, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redo)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -128,6 +153,7 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
 
     e.currentTarget.setPointerCapture(e.pointerId);
     isDrawingRef.current = true;
+    strokePointsRef.current = tool === "pen" ? 1 : 0;
 
     const pt = getCoords(e);
     lastPointRef.current = pt;
@@ -149,6 +175,7 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
     if (!ctx) return;
 
     const pt = getCoords(e);
+    // Midpoint quadratic Bezier smoothing prevents jagged corners during fast strokes
     const nextMid = {
       x: (lastPointRef.current.x + pt.x) / 2,
       y: (lastPointRef.current.y + pt.y) / 2,
@@ -168,6 +195,10 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
     ctx.lineJoin = "round";
     ctx.stroke();
 
+    if (tool === "pen") {
+      strokePointsRef.current += 1;
+    }
+
     lastPointRef.current = pt;
     midPointRef.current = nextMid;
   };
@@ -183,7 +214,12 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
 
-    const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const prevInk =
+      historyRef.current[historyIndexRef.current]?.inkPoints ?? 0;
+    const snapshot: HistorySnapshot = {
+      imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
+      inkPoints: prevInk + strokePointsRef.current,
+    };
     const sliced = historyRef.current.slice(0, historyIndexRef.current + 1);
     historyRef.current = [...sliced.slice(-29), snapshot];
     historyIndexRef.current = historyRef.current.length - 1;
@@ -198,7 +234,12 @@ export function DrawingCanvas({ onChange }: DrawingCanvasProps) {
 
     ctx.fillStyle = targetBg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    historyRef.current = [ctx.getImageData(0, 0, canvas.width, canvas.height)];
+    historyRef.current = [
+      {
+        imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
+        inkPoints: 0,
+      },
+    ];
     historyIndexRef.current = 0;
     syncHistoryFlags();
   };

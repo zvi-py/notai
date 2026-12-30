@@ -243,6 +243,19 @@ export const SUGGESTION_CHIPS: Array<{
   { label: "Roast my outfit idea", type: "text" },
 ];
 
+/** Funny prompt roulette ideas for the "Surprise Me" dice button in Ask Mode */
+export const SURPRISE_PROMPTS: Array<{
+  label: string;
+  type: "text" | "drawing";
+}> = [
+  { label: "Draw a dinosaur trying to use a smartphone", type: "drawing" },
+  { label: "Convince me pigeons are secretly paying taxes", type: "text" },
+  { label: "Draw a frog going through a midlife crisis", type: "drawing" },
+  { label: "Explain Wi-Fi to a Victorian ghost", type: "text" },
+  { label: "Draw my last two brain cells arguing", type: "drawing" },
+  { label: "Write a dramatic breakup text to my alarm clock", type: "text" },
+];
+
 export const INITIAL_MOCK_REPORTS: MockReportItem[] = [
   {
     id: "rep-1",

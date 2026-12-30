@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Ban,
   Briefcase,
+  Dices,
   Download,
   Flag,
   Laugh,
@@ -19,7 +20,7 @@ import {
 import { BunnyWhisper } from "@/components/BunnyWhisper";
 import { NotAiLogo } from "@/components/NotAiLogo";
 import { ReportModal } from "@/components/ReportModal";
-import { SUGGESTION_CHIPS } from "@/lib/mock-data";
+import { SUGGESTION_CHIPS, SURPRISE_PROMPTS } from "@/lib/mock-data";
 import {
   ChatExchange,
   ChatThread,
@@ -103,6 +104,26 @@ export function AskView({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [exchanges.length, lastExchangeStatus]);
+
+  // Allow closing expanded drawing lightbox with Escape
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxImage(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxImage]);
+
+  const [surpriseIndex, setSurpriseIndex] = useState(0);
+
+  const handleSurpriseMe = () => {
+    const pick = SURPRISE_PROMPTS[surpriseIndex % SURPRISE_PROMPTS.length];
+    setSurpriseIndex((i) => (i + 1) % SURPRISE_PROMPTS.length);
+    setPromptType(pick.type);
+    setInput(pick.label);
+    textareaRef.current?.focus();
+  };
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
@@ -407,6 +428,14 @@ export function AskView({
                     <span>{chip.label}</span>
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={handleSurpriseMe}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-emerald-700 transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/20 active:translate-y-0 dark:text-emerald-300 sm:text-sm"
+                >
+                  <Dices className="h-3.5 w-3.5" />
+                  Surprise me
+                </button>
               </div>
             </div>
           ) : (
@@ -544,6 +573,17 @@ export function AskView({
                 }
                 className="max-h-36 min-h-[40px] flex-1 resize-none bg-transparent py-2 text-sm text-zinc-950 placeholder:text-zinc-400 focus:outline-none dark:text-[#ececec] dark:placeholder:text-zinc-400 sm:text-[15px]"
               />
+
+              <button
+                type="button"
+                onClick={handleSurpriseMe}
+                disabled={isWaitingForReply || isOutOfCredits}
+                title="Load a random funny prompt"
+                aria-label="Load a random funny prompt"
+                className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-black/5 hover:text-zinc-900 disabled:opacity-35 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                <Dices className="h-4 w-4" />
+              </button>
 
               <button
                 type="submit"

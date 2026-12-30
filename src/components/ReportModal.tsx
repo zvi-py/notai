@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Flag, X } from "lucide-react";
 
 interface ReportModalProps {
@@ -25,6 +25,15 @@ export function ReportModal({
 }: ReportModalProps) {
   const [selectedReason, setSelectedReason] = useState(REPORT_REASONS[0]);
   const [alsoBlock, setAlsoBlock] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 

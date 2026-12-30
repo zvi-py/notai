@@ -1,5 +1,10 @@
 import { PromptType } from "@/types/notai";
 
+/**
+ * Cross-tab real-time queue layer using BroadcastChannel + localStorage.
+ * Allows two tabs in the same browser profile to act as independent anonymous
+ * users (Asker in Tab 1, Worker in Tab 2) until Supabase Realtime is connected.
+ */
 export interface LivePromptRecord {
   id: string;
   askerId: string;
@@ -13,10 +18,13 @@ export interface LivePromptRecord {
   answerImageUrl?: string;
   createdAt: number;
   claimedAt?: number;
+  answeredAt?: number;
 }
 
 const STORAGE_KEY = "notai_live_queue_v1";
 const CHANNEL_NAME = "notai_live_channel_v1";
+const CLAIM_TTL_MS = 95 * 1000; // Auto-release abandoned claims past the 90s work timer
+const PROMPT_TTL_MS = 15 * 60 * 1000;
 const EMPTY_QUEUE: LivePromptRecord[] = [];
 const SSR_IDENTITY = { id: "tab-ssr", displayName: "SleepyToaster42" };
 
@@ -50,6 +58,10 @@ const NOUNS = [
   "Badger",
 ];
 
+/**
+ * Generates or restores a per-tab anonymous handle stored in sessionStorage
+ * so separate tabs don't collide into the same identity.
+ */
 export function getTabIdentitySnapshot(): { id: string; displayName: string } {
   if (typeof window === "undefined") return SSR_IDENTITY;
   if (cachedIdentity) return cachedIdentity;
@@ -63,7 +75,7 @@ export function getTabIdentitySnapshot(): { id: string; displayName: string } {
       };
       return cachedIdentity;
     } catch {
-      // fall through
+      // Corrupted session entry — regenerate below
     }
   }
   const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
@@ -84,6 +96,11 @@ export function getServerIdentitySnapshot() {
   return SSR_IDENTITY;
 }
 
+/**
+ * Returns a cached reference to the live queue so useSyncExternalStore
+ * never triggers redundant re-renders when storage hasn't changed.
+ * Also automatically unlocks stale claims if a worker closed their tab.
+ */
 export function getLiveQueueSnapshot(): LivePromptRecord[] {
   if (typeof window === "undefined") return EMPTY_QUEUE;
   try {
@@ -95,8 +112,26 @@ export function getLiveQueueSnapshot(): LivePromptRecord[] {
       return cachedQueue;
     }
     const parsed = JSON.parse(raw) as LivePromptRecord[];
-    const cutoff = Date.now() - 15 * 60 * 1000;
-    cachedQueue = parsed.filter((p) => p.createdAt > cutoff);
+    const now = Date.now();
+    cachedQueue = parsed
+      .filter((p) => now - p.createdAt < PROMPT_TTL_MS)
+      .map((p) => {
+        // Release claims that exceeded the 90s work timer + 5s grace
+        if (
+          p.status === "claimed" &&
+          p.claimedAt &&
+          now - p.claimedAt > CLAIM_TTL_MS
+        ) {
+          return {
+            ...p,
+            status: "queued" as const,
+            claimedById: undefined,
+            claimedByName: undefined,
+            claimedAt: undefined,
+          };
+        }
+        return p;
+      });
     return cachedQueue;
   } catch {
     return EMPTY_QUEUE;
@@ -115,7 +150,7 @@ function writeLiveQueue(items: LivePromptRecord[]) {
     cachedRaw = serialized;
     cachedQueue = items;
   } catch {
-    // ignore storage quota errors
+    // Ignore storage quota errors
   }
 }
 
@@ -127,7 +162,7 @@ function notifyAll(eventType: string, promptId: string) {
     ch.postMessage({ type: eventType, promptId, ts: Date.now() });
     ch.close();
   } catch {
-    // ignore
+    // Ignore BroadcastChannel restriction errors
   }
 }
 
@@ -137,6 +172,10 @@ export function publishPromptToLiveQueue(record: LivePromptRecord) {
   notifyAll("prompt:created", record.id);
 }
 
+/**
+ * Atomically claims a queued prompt for one worker.
+ * Guards against self-answering (askerId !== workerId) and double-claiming.
+ */
 export function claimLivePrompt(
   promptId: string,
   workerId: string,
@@ -145,12 +184,13 @@ export function claimLivePrompt(
   const current = getLiveQueueSnapshot();
   let updatedRecord: LivePromptRecord | null = null;
   const next = current.map((item) => {
-    if (
+    const canClaim =
       item.id === promptId &&
       item.askerId !== workerId &&
       (item.status === "queued" ||
-        (item.status === "claimed" && item.claimedById === workerId))
-    ) {
+        (item.status === "claimed" && item.claimedById === workerId));
+
+    if (canClaim) {
       updatedRecord = {
         ...item,
         status: "claimed",
@@ -169,6 +209,11 @@ export function claimLivePrompt(
   return updatedRecord;
 }
 
+/**
+ * Delivers an answer only if the prompt is still open (queued or claimed by
+ * this worker) and was not created by the same user. Prevents duplicate or
+ * post-expiry submissions.
+ */
 export function answerLivePrompt(
   promptId: string,
   workerId: string,
@@ -178,7 +223,13 @@ export function answerLivePrompt(
   const current = getLiveQueueSnapshot();
   let updatedRecord: LivePromptRecord | null = null;
   const next = current.map((item) => {
-    if (item.id === promptId && item.askerId !== workerId) {
+    const canAnswer =
+      item.id === promptId &&
+      item.askerId !== workerId &&
+      (item.status === "queued" ||
+        (item.status === "claimed" && item.claimedById === workerId));
+
+    if (canAnswer) {
       updatedRecord = {
         ...item,
         status: "answered",
@@ -186,6 +237,7 @@ export function answerLivePrompt(
         claimedByName: workerName,
         answerText: payload.text,
         answerImageUrl: payload.imageUrl,
+        answeredAt: Date.now(),
       };
       return updatedRecord;
     }
@@ -227,7 +279,9 @@ export function releaseLivePrompt(promptId: string, workerId: string) {
 export function expireLivePrompt(promptId: string) {
   const current = getLiveQueueSnapshot();
   const next = current.map((item) =>
-    item.id === promptId ? { ...item, status: "expired" as const } : item
+    item.id === promptId && item.status !== "answered"
+      ? { ...item, status: "expired" as const }
+      : item
   );
   writeLiveQueue(next);
   notifyAll("prompt:expired", promptId);

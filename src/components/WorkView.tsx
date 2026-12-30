@@ -5,19 +5,26 @@ import {
   AlertTriangle,
   CheckCircle2,
   Flag,
+  Flame,
   Paintbrush,
   Send,
   SkipForward,
   Type,
+  Zap,
 } from "lucide-react";
 import { DrawingCanvas } from "@/components/DrawingCanvas";
 import { ReportModal } from "@/components/ReportModal";
 import { getJobTitle } from "@/lib/mock-data";
-import { filterAbusiveAndPersonalText } from "@/lib/safety";
+import {
+  filterAbusiveAndPersonalText,
+  validateWorkTextAnswer,
+} from "@/lib/safety";
 import { UserProfile, WorkQueueItem } from "@/types/notai";
 
 interface WorkViewProps {
   profile: UserProfile;
+  streak: number;
+  bestStreak: number;
   currentPrompt: WorkQueueItem | null;
   onSubmitWork: (
     item: WorkQueueItem,
@@ -31,6 +38,9 @@ interface WorkViewProps {
 const TIMER_SECONDS = 90;
 const RANKS = ["Intern Bot", "Junior Bot", "Senior Bot"] as const;
 
+/**
+ * Circular SVG countdown ring for the 90-second worker shift timer.
+ */
 function TimerRing({ secondsLeft }: { secondsLeft: number }) {
   const radius = 15;
   const circumference = 2 * Math.PI * radius;
@@ -88,6 +98,8 @@ function TimerRing({ secondsLeft }: { secondsLeft: number }) {
 
 export function WorkView({
   profile,
+  streak,
+  bestStreak,
   currentPrompt,
   onSubmitWork,
   onSkipWork,
@@ -100,7 +112,7 @@ export function WorkView({
   return (
     <div className="flex-1 overflow-y-auto px-4 py-6 sm:py-8">
       <div className="mx-auto w-full max-w-[768px] space-y-5">
-        {/* Clean Header + Rank Progress */}
+        {/* Game Header: Rank Progress + Streak + Credits */}
         <div className="rounded-2xl border border-black/[0.08] bg-white p-5 dark:border-white/[0.07] dark:bg-[#171717]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -112,7 +124,18 @@ export function WorkView({
               </h1>
             </div>
 
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span
+                title={`Best streak: ${bestStreak}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 font-mono font-semibold ${
+                  streak > 0
+                    ? "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                    : "border-black/10 bg-zinc-50 text-zinc-500 dark:border-white/10 dark:bg-[#212121] dark:text-zinc-400"
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                {streak} streak
+              </span>
               <span className="rounded-full border border-black/10 bg-zinc-50 px-3 py-1 font-medium text-zinc-900 dark:border-white/10 dark:bg-[#212121] dark:text-white">
                 {jobInfo.title}
               </span>
@@ -153,7 +176,7 @@ export function WorkView({
           </div>
         </div>
 
-        {/* Success Toast */}
+        {/* Success / Promotion Toast */}
         {toastMsg && (
           <div className="animate-pop-spring flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-200">
             <span className="flex items-center gap-2">
@@ -234,13 +257,14 @@ function WorkPromptCard({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
 
+  // 90-second timer; auto-skips and resets streak if time runs out
   useEffect(() => {
     const interval = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
           setTimeout(() => {
-            onNotify("Time's up! Moved to next prompt.");
+            onNotify("Time's up! Streak reset — moved to next prompt.");
             onSkipWork(currentPrompt);
           }, 0);
           return 0;
@@ -251,6 +275,8 @@ function WorkPromptCard({
     return () => clearInterval(interval);
   }, [currentPrompt, onNotify, onSkipWork]);
 
+  const isSpeedBonus = secondsLeft >= TIMER_SECONDS - 30;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -259,40 +285,44 @@ function WorkPromptCard({
     const nextRank = getJobTitle(answersCompleted + 1).title;
     const promoNote =
       nextRank !== prevRank ? ` · Promoted to ${nextRank}!` : "";
+    const speedNote = isSpeedBonus ? " · ⚡ Fast Bot!" : "";
 
     if (currentPrompt.type === "text") {
-      const raw = textAnswer.trim();
-      if (raw.length < 4) {
-        setErrorMsg(
-          "Blank or very short answers earn nothing. Write a real reply!"
-        );
+      // Anti-spam check blocks blank, tiny, or repeated-character replies
+      const quality = validateWorkTextAnswer(textAnswer);
+      if (!quality.valid) {
+        setErrorMsg(quality.reason ?? "Write a real reply to earn credits.");
         return;
       }
+
       const { cleaned, hadAbuse, hadPersonalInfo } =
-        filterAbusiveAndPersonalText(raw);
+        filterAbusiveAndPersonalText(textAnswer.trim());
       if (hadAbuse || hadPersonalInfo) {
         setErrorMsg(
-          "Abusive language or personal info was filtered. Please keep replies safe & anonymous."
+          "Abusive language or personal info was filtered. Keep replies safe & anonymous."
         );
         setTextAnswer(cleaned);
         return;
       }
+
       onSubmitWork(currentPrompt, { text: cleaned });
       onNotify(
         `+${currentPrompt.rewardCredits} credit${
           currentPrompt.rewardCredits > 1 ? "s" : ""
-        } earned${promoNote}`
+        } earned${speedNote}${promoNote}`
       );
     } else {
       if (!hasDrawingStrokes || !drawingUrl) {
-        setErrorMsg("Blank canvases earn nothing. Draw something first!");
+        setErrorMsg(
+          "Draw a real doodle first — blank or single-dot canvases earn 0 credits!"
+        );
         return;
       }
       onSubmitWork(currentPrompt, { imageUrl: drawingUrl });
       onNotify(
         `+${currentPrompt.rewardCredits} credit${
           currentPrompt.rewardCredits > 1 ? "s" : ""
-        } earned${promoNote}`
+        } earned${speedNote}${promoNote}`
       );
     }
   };
@@ -315,6 +345,13 @@ function WorkPromptCard({
               {currentPrompt.type === "drawing" ? "Drawing" : "Text"} · +
               {currentPrompt.rewardCredits} cr
             </span>
+
+            {isSpeedBonus && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                <Zap className="h-3 w-3" />
+                Speed window
+              </span>
+            )}
 
             {currentPrompt.isLivePeer && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -378,10 +415,10 @@ function WorkPromptCard({
           </div>
         ) : (
           <DrawingCanvas
-            onChange={(url, hasStrokes) => {
+            onChange={(url, hasEnough) => {
               setDrawingUrl(url);
-              setHasDrawingStrokes(hasStrokes);
-              if (hasStrokes && errorMsg) setErrorMsg(null);
+              setHasDrawingStrokes(hasEnough);
+              if (hasEnough && errorMsg) setErrorMsg(null);
             }}
           />
         )}
