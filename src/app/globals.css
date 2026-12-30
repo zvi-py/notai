@@ -150,6 +150,34 @@ html:not(.dark) {
   }
 }
 
+@keyframes bunnyHop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-5px) rotate(-3deg);
+  }
+  65% {
+    transform: translateY(-2px) rotate(3deg);
+  }
+}
+
+@keyframes floatPop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.7);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.95);
+  }
+}
+
 .animate-fade-in-up {
   animation: fadeInUp 0.38s var(--ease-spring) both;
 }
@@ -186,6 +214,14 @@ html:not(.dark) {
   animation: nibSketch 0.9s ease-in-out infinite;
 }
 
+.animate-bunny-hop {
+  animation: bunnyHop 0.45s var(--ease-spring);
+}
+
+.animate-float-pop {
+  animation: floatPop 0.85s var(--ease-spring) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in-up,
   .animate-pop-spring,
@@ -194,7 +230,9 @@ html:not(.dark) {
   .animate-eye-glance,
   .animate-draw-line,
   .animate-typing-dot,
-  .animate-nib-sketch {
+  .animate-nib-sketch,
+  .animate-bunny-hop,
+  .animate-float-pop {
     animation: none !important;
     stroke-dashoffset: 0 !important;
   }

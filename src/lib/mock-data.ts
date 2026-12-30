@@ -163,6 +163,23 @@ export const MOCK_WORK_QUEUE: WorkQueueItem[] = [
     isPractice: false,
     rewardCredits: 1,
   },
+  {
+    id: "wq-5",
+    askerDisplayName: "MellowBadger12",
+    type: "drawing",
+    content: "Draw what you think a Wi-Fi router looks like on the inside",
+    isPractice: false,
+    rewardCredits: 2,
+  },
+  {
+    id: "wq-6",
+    askerDisplayName: "CleverBagel55",
+    type: "text",
+    content:
+      "Write a 2-sentence apology from a toaster that burned my morning bagel.",
+    isPractice: false,
+    rewardCredits: 1,
+  },
 ];
 
 export const MOCK_PRACTICE_QUEUE: WorkQueueItem[] = [

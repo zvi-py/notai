@@ -307,6 +307,21 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
   const [reaction, setReaction] = useState<"funny" | "great" | "bad" | null>(
     scenario.id === "tree" ? "funny" : "great"
   );
+  const [burstEmoji, setBurstEmoji] = useState<{
+    key: number;
+    emoji: string;
+  } | null>(null);
+
+  const triggerReaction = (
+    type: "funny" | "great" | "bad",
+    emoji: string
+  ) => {
+    const next = reaction === type ? null : type;
+    setReaction(next);
+    if (next) {
+      setBurstEmoji({ key: Date.now(), emoji });
+    }
+  };
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -441,18 +456,28 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
             )}
 
             {phase === "done" && (
-              <div className="animate-fade-in-up flex flex-wrap items-center gap-1.5 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="animate-fade-in-up relative flex flex-wrap items-center gap-1.5 pt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                {burstEmoji && (
+                  <span
+                    key={burstEmoji.key}
+                    aria-hidden="true"
+                    className="animate-float-pop pointer-events-none absolute -top-3 left-44 text-base"
+                  >
+                    {burstEmoji.emoji}
+                  </span>
+                )}
                 <span className="mr-2">
-                  by <strong className="font-medium text-zinc-800 dark:text-zinc-200">{scenario.worker}</strong>{" "}
+                  by{" "}
+                  <strong className="font-medium text-zinc-800 dark:text-zinc-200">
+                    {scenario.worker}
+                  </strong>{" "}
                   <span className="italic opacity-80">({scenario.note})</span>
                 </span>
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setReaction((r) => (r === "funny" ? null : "funny"))
-                  }
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition ${
+                  onClick={() => triggerReaction("funny", "😂")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition active:scale-95 ${
                     reaction === "funny"
                       ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
                       : "hover:bg-black/5 dark:hover:bg-white/8"
@@ -463,10 +488,8 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setReaction((r) => (r === "great" ? null : "great"))
-                  }
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition ${
+                  onClick={() => triggerReaction("great", "👍")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition active:scale-95 ${
                     reaction === "great"
                       ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
                       : "hover:bg-black/5 dark:hover:bg-white/8"
@@ -477,10 +500,8 @@ function LandingPreviewStage({ scenario }: { scenario: ScenarioMeta }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setReaction((r) => (r === "bad" ? null : "bad"))
-                  }
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition ${
+                  onClick={() => triggerReaction("bad", "🫠")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition active:scale-95 ${
                     reaction === "bad"
                       ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
                       : "hover:bg-black/5 dark:hover:bg-white/8"

@@ -13,6 +13,7 @@ import {
 import { DrawingCanvas } from "@/components/DrawingCanvas";
 import { ReportModal } from "@/components/ReportModal";
 import { getJobTitle } from "@/lib/mock-data";
+import { filterAbusiveAndPersonalText } from "@/lib/safety";
 import { UserProfile, WorkQueueItem } from "@/types/notai";
 
 interface WorkViewProps {
@@ -191,6 +192,7 @@ export function WorkView({
           <WorkPromptCard
             key={currentPrompt.id}
             currentPrompt={currentPrompt}
+            answersCompleted={profile.answersCompleted}
             practiceUsedToday={profile.practiceUsedToday}
             onSubmitWork={onSubmitWork}
             onSkipWork={onSkipWork}
@@ -205,6 +207,7 @@ export function WorkView({
 
 interface WorkPromptCardProps {
   currentPrompt: WorkQueueItem;
+  answersCompleted: number;
   practiceUsedToday: number;
   onSubmitWork: (
     item: WorkQueueItem,
@@ -217,6 +220,7 @@ interface WorkPromptCardProps {
 
 function WorkPromptCard({
   currentPrompt,
+  answersCompleted,
   practiceUsedToday,
   onSubmitWork,
   onSkipWork,
@@ -251,19 +255,33 @@ function WorkPromptCard({
     e.preventDefault();
     setErrorMsg(null);
 
+    const prevRank = getJobTitle(answersCompleted).title;
+    const nextRank = getJobTitle(answersCompleted + 1).title;
+    const promoNote =
+      nextRank !== prevRank ? ` · Promoted to ${nextRank}!` : "";
+
     if (currentPrompt.type === "text") {
-      const cleaned = textAnswer.trim();
-      if (cleaned.length < 4) {
+      const raw = textAnswer.trim();
+      if (raw.length < 4) {
         setErrorMsg(
           "Blank or very short answers earn nothing. Write a real reply!"
         );
+        return;
+      }
+      const { cleaned, hadAbuse, hadPersonalInfo } =
+        filterAbusiveAndPersonalText(raw);
+      if (hadAbuse || hadPersonalInfo) {
+        setErrorMsg(
+          "Abusive language or personal info was filtered. Please keep replies safe & anonymous."
+        );
+        setTextAnswer(cleaned);
         return;
       }
       onSubmitWork(currentPrompt, { text: cleaned });
       onNotify(
         `+${currentPrompt.rewardCredits} credit${
           currentPrompt.rewardCredits > 1 ? "s" : ""
-        } earned!`
+        } earned${promoNote}`
       );
     } else {
       if (!hasDrawingStrokes || !drawingUrl) {
@@ -274,7 +292,7 @@ function WorkPromptCard({
       onNotify(
         `+${currentPrompt.rewardCredits} credit${
           currentPrompt.rewardCredits > 1 ? "s" : ""
-        } earned!`
+        } earned${promoNote}`
       );
     }
   };

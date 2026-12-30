@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Shield,
+  Trash2,
   WifiOff,
   ZapOff,
 } from "lucide-react";
@@ -30,6 +31,7 @@ interface SidebarProps {
   threads: ChatThread[];
   activeThreadId: string | null;
   onSelectThread: (threadId: string) => void;
+  onDeleteThread: (threadId: string) => void;
   onNewChat: () => void;
   simulateNoWorkers: boolean;
   onToggleNoWorkers: () => void;
@@ -52,6 +54,7 @@ export function Sidebar({
   threads,
   activeThreadId,
   onSelectThread,
+  onDeleteThread,
   onNewChat,
   simulateNoWorkers,
   onToggleNoWorkers,
@@ -200,7 +203,7 @@ export function Sidebar({
               {threads.map((thread) => {
                 const isActive = mode === "ask" && activeThreadId === thread.id;
                 return (
-                  <li key={thread.id}>
+                  <li key={thread.id} className="group relative flex items-center">
                     <button
                       type="button"
                       onClick={() => {
@@ -208,7 +211,7 @@ export function Sidebar({
                         onChangeMode("ask");
                         onCloseMobile();
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 pr-8 text-left text-[13px] transition ${
                         isActive
                           ? "bg-black/[0.07] font-medium text-zinc-950 dark:bg-[#262626] dark:text-white"
                           : "text-zinc-600 hover:bg-black/[0.04] hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.04] dark:hover:text-zinc-200"
@@ -216,6 +219,18 @@ export function Sidebar({
                     >
                       <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" />
                       <span className="truncate flex-1">{thread.title}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteThread(thread.id);
+                      }}
+                      aria-label={`Delete chat ${thread.title}`}
+                      title="Delete chat"
+                      className="absolute right-1.5 rounded-md p-1 text-zinc-400 opacity-0 transition hover:bg-black/10 hover:text-rose-500 group-hover:opacity-100 dark:hover:bg-white/10 dark:hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3 w-3" />
                     </button>
                   </li>
                 );

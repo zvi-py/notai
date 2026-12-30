@@ -15,6 +15,8 @@ import {
   Menu,
   MessageSquare,
   PanelLeftOpen,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { AskView } from "@/components/AskView";
 import { NotAiLogo } from "@/components/NotAiLogo";
@@ -44,6 +46,8 @@ import {
   MOCK_TEXT_REPLIES,
   MOCK_WORK_QUEUE,
 } from "@/lib/mock-data";
+import { filterAbusiveAndPersonalText } from "@/lib/safety";
+import { playClaimSound, playCoinSound, playReplySound } from "@/lib/sound";
 import {
   ChatExchange,
   ChatThread,
@@ -54,6 +58,30 @@ import {
 } from "@/types/notai";
 
 const subscribeNoop = () => () => {};
+const ageListeners = new Set<() => void>();
+
+function getAgeVerifiedSnapshot(): boolean {
+  if (typeof window === "undefined") return true;
+  return window.sessionStorage.getItem("notai_age_verified") === "true";
+}
+
+function getServerAgeSnapshot(): boolean {
+  return true;
+}
+
+function subscribeAge(cb: () => void) {
+  ageListeners.add(cb);
+  return () => {
+    ageListeners.delete(cb);
+  };
+}
+
+function confirmAge18Plus() {
+  if (typeof window !== "undefined") {
+    window.sessionStorage.setItem("notai_age_verified", "true");
+  }
+  ageListeners.forEach((fn) => fn());
+}
 
 function pickMockReply(promptText: string, type: PromptType) {
   const lower = promptText.toLowerCase();
@@ -91,6 +119,13 @@ export function NotAiApp() {
   const [mode, setMode] = useState<"ask" | "work">(initialMode);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
+
+  const ageVerified = useSyncExternalStore(
+    subscribeAge,
+    getAgeVerifiedSnapshot,
+    getServerAgeSnapshot
+  );
 
   const tabIdentity = useSyncExternalStore(
     subscribeNoop,
@@ -129,6 +164,7 @@ export function NotAiApp() {
   const [liveTabsOnly, setLiveTabsOnly] = useState(false);
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const prevStatusesRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     return () => {
@@ -145,7 +181,10 @@ export function NotAiApp() {
       exchanges: thread.exchanges.map((ex) => {
         const live = byId.get(ex.promptId);
         if (!live) return ex;
-        if (ex.status === "refunded_no_workers" || ex.status === "refunded_timeout") {
+        if (
+          ex.status === "refunded_no_workers" ||
+          ex.status === "refunded_timeout"
+        ) {
           return ex;
         }
         if (live.status === "claimed") {
@@ -171,6 +210,23 @@ export function NotAiApp() {
       }),
     }));
   }, [threads, liveQueue]);
+
+  // Play subtle audio chime when an active prompt gets claimed or answered
+  useEffect(() => {
+    for (const thread of syncedThreads) {
+      for (const ex of thread.exchanges) {
+        const prev = prevStatusesRef.current.get(ex.id);
+        if (prev && prev !== ex.status) {
+          if (ex.status === "claimed") {
+            playClaimSound(muted);
+          } else if (ex.status === "answered") {
+            playReplySound(muted);
+          }
+        }
+        prevStatusesRef.current.set(ex.id, ex.status);
+      }
+    }
+  }, [syncedThreads, muted]);
 
   const activeThread =
     syncedThreads.find((t) => t.id === activeThreadId) ?? null;
@@ -226,13 +282,15 @@ export function NotAiApp() {
         tabIdentity.id,
         tabIdentity.displayName
       );
+      playClaimSound(muted);
     }
-  }, [mode, liveWorkPrompt, tabIdentity.id, tabIdentity.displayName]);
+  }, [mode, liveWorkPrompt, tabIdentity.id, tabIdentity.displayName, muted]);
 
-  const handleSendPrompt = (promptText: string, type: PromptType) => {
+  const handleSendPrompt = (rawText: string, type: PromptType) => {
     const cost = type === "drawing" ? 2 : 1;
     if (profile.credits < cost) return;
 
+    const { cleaned: promptText } = filterAbusiveAndPersonalText(rawText);
     const exchangeId = `ex-${Date.now()}`;
     const promptId = `prompt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const targetThreadId = activeThreadId ?? `thread-${Date.now()}`;
@@ -249,7 +307,8 @@ export function NotAiApp() {
       createdAt: "Just now",
     };
 
-    // Deduct credits
+    prevStatusesRef.current.set(exchangeId, "queued");
+
     setProfileState((prev) => ({
       ...prev,
       credits: Math.max(0, prev.credits - cost),
@@ -299,7 +358,7 @@ export function NotAiApp() {
       return;
     }
 
-    // Publish to cross-tab live queue so a second tab in Work Mode can claim & answer it!
+    // Publish to cross-tab live queue
     publishPromptToLiveQueue({
       id: promptId,
       askerId: tabIdentity.id,
@@ -310,7 +369,7 @@ export function NotAiApp() {
       createdAt: Date.now(),
     });
 
-    // If no real worker tab claims within 4.5s (and liveTabsOnly is off), demo bot steps in
+    // Solo fallback after 4.5s if no peer tab claimed it
     if (!liveTabsOnly) {
       const tFallback = setTimeout(() => {
         const current = getLiveQueueSnapshot().find((r) => r.id === promptId);
@@ -332,7 +391,7 @@ export function NotAiApp() {
       timersRef.current.push(tFallback);
     }
 
-    // 3-minute auto-timeout refund if unanswered
+    // 3-minute auto-timeout refund
     const tTimeout = setTimeout(() => {
       const current = getLiveQueueSnapshot().find((r) => r.id === promptId);
       if (current && current.status !== "answered") {
@@ -404,6 +463,13 @@ export function NotAiApp() {
     );
   };
 
+  const handleDeleteThread = (threadId: string) => {
+    setThreads((prev) => prev.filter((t) => t.id !== threadId));
+    if (activeThreadId === threadId) {
+      setActiveThreadId(null);
+    }
+  };
+
   const advanceWorkItem = useCallback((item: WorkQueueItem) => {
     if (item.isLivePeer) return;
     if (item.isPractice) {
@@ -417,14 +483,23 @@ export function NotAiApp() {
     item: WorkQueueItem,
     payload: { text?: string; imageUrl?: string }
   ) => {
+    const safePayload = {
+      ...payload,
+      text: payload.text
+        ? filterAbusiveAndPersonalText(payload.text).cleaned
+        : undefined,
+    };
+
     if (item.isLivePeer) {
       answerLivePrompt(
         item.id,
         tabIdentity.id,
         tabIdentity.displayName,
-        payload
+        safePayload
       );
     }
+
+    playCoinSound(muted);
 
     setProfileState((prev) => ({
       ...prev,
@@ -494,6 +569,7 @@ export function NotAiApp() {
         threads={syncedThreads}
         activeThreadId={activeThreadId}
         onSelectThread={(id) => setActiveThreadId(id)}
+        onDeleteThread={handleDeleteThread}
         onNewChat={() => setActiveThreadId(null)}
         simulateNoWorkers={simulateNoWorkers}
         onToggleNoWorkers={() => setSimulateNoWorkers((v) => !v)}
@@ -547,7 +623,20 @@ export function NotAiApp() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              title={muted ? "Unmute sound effects" : "Mute sound effects"}
+              aria-label={muted ? "Unmute sound effects" : "Mute sound effects"}
+              className="rounded-full border border-black/10 bg-white/80 p-1.5 text-zinc-600 transition hover:bg-white dark:border-white/15 dark:bg-[#171717] dark:text-zinc-300 dark:hover:bg-[#2a2a2a]"
+            >
+              {muted ? (
+                <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              )}
+            </button>
             <ThemeToggle compact />
             <div className="flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-2.5 py-1 font-mono text-xs font-medium text-zinc-900 dark:border-white/10 dark:bg-[#171717] dark:text-[#ececec]">
               <Coins className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
@@ -582,6 +671,8 @@ export function NotAiApp() {
             thread={activeThread}
             credits={profile.credits}
             isWaitingForReply={isWaitingForReply}
+            ageVerified={ageVerified}
+            onConfirmAge={confirmAge18Plus}
             onSendPrompt={handleSendPrompt}
             onReact={handleReact}
             onReport={handleReportExchange}

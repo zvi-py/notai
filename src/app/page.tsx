@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { BunnyWhisper } from "@/components/BunnyWhisper";
 import { LandingPreview } from "@/components/LandingPreview";
 import { NotAiLogo } from "@/components/NotAiLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -42,14 +43,14 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 pb-20 pt-10 sm:px-6 sm:pt-16">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 pb-20 pt-8 sm:px-6 sm:pt-14">
         {/* Warm, Human-Crafted Hero */}
         <section className="animate-fade-in-up mx-auto max-w-2xl text-center">
-          <p className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/80 px-3.5 py-1 text-xs font-medium text-zinc-700 dark:border-white/10 dark:bg-[#171717] dark:text-zinc-300">
-            Fake AI — real humans pretending to be a chatbot
-          </p>
+          <div className="mb-4">
+            <BunnyWhisper size={50} />
+          </div>
 
-          <h1 className="mt-5 text-balance text-4xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-[54px] sm:leading-[1.06]">
+          <h1 className="text-balance text-4xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-[54px] sm:leading-[1.06]">
             Looks like an AI.
             <br />
             Actually just{" "}

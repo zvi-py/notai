@@ -5,15 +5,18 @@ import {
   ArrowUp,
   Ban,
   Briefcase,
+  Download,
   Flag,
   Laugh,
   Maximize2,
   Paintbrush,
+  ShieldCheck,
   ThumbsDown,
   ThumbsUp,
   Type,
   X,
 } from "lucide-react";
+import { BunnyWhisper } from "@/components/BunnyWhisper";
 import { NotAiLogo } from "@/components/NotAiLogo";
 import { ReportModal } from "@/components/ReportModal";
 import { SUGGESTION_CHIPS } from "@/lib/mock-data";
@@ -28,6 +31,8 @@ interface AskViewProps {
   thread: ChatThread | null;
   credits: number;
   isWaitingForReply: boolean;
+  ageVerified: boolean;
+  onConfirmAge: () => void;
   onSendPrompt: (text: string, type: PromptType) => void;
   onReact: (
     threadId: string,
@@ -44,10 +49,27 @@ interface AskViewProps {
   onStartWorking: () => void;
 }
 
+function WaitClock() {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const mins = Math.floor(elapsed / 60);
+  const secs = elapsed % 60;
+  return (
+    <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+      {mins}:{secs.toString().padStart(2, "0")} / 3:00
+    </span>
+  );
+}
+
 export function AskView({
   thread,
   credits,
   isWaitingForReply,
+  ageVerified,
+  onConfirmAge,
   onSendPrompt,
   onReact,
   onReport,
@@ -57,6 +79,11 @@ export function AskView({
   const [promptType, setPromptType] = useState<PromptType>("text");
   const [input, setInput] = useState("");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [burst, setBurst] = useState<{
+    exchangeId: string;
+    emoji: string;
+    key: number;
+  } | null>(null);
   const [reportTarget, setReportTarget] = useState<{
     threadId: string;
     exchangeId: string;
@@ -105,12 +132,28 @@ export function AskView({
     }
   };
 
+  const handleReactClick = (
+    exId: string,
+    next: ReactionType,
+    emoji: string
+  ) => {
+    if (!thread) return;
+    onReact(thread.id, exId, next);
+    if (next) {
+      setBurst((prev) => ({
+        exchangeId: exId,
+        emoji,
+        key: (prev?.key ?? 0) + 1,
+      }));
+    }
+  };
+
   const renderExchange = (ex: ChatExchange) => {
     return (
       <div key={ex.id} className="space-y-6">
         {/* User message bubble on the right */}
         <div className="animate-fade-in-up flex justify-end">
-          <div className="max-w-[80%] rounded-3xl rounded-br-md bg-zinc-200 px-4 py-2.5 text-[15px] leading-relaxed text-zinc-950 dark:bg-[#2f2f2f] dark:text-[#ececec]">
+          <div className="max-w-[80%] rounded-3xl rounded-br-md bg-[#e8e6de] px-4 py-2.5 text-[15px] leading-relaxed text-zinc-950 dark:bg-[#2f2f2f] dark:text-[#ececec]">
             {ex.promptText}
           </div>
         </div>
@@ -123,14 +166,15 @@ export function AskView({
 
           <div className="min-w-0 flex-1 space-y-2.5">
             {ex.status === "queued" && (
-              <div className="flex items-center gap-2.5 py-1 text-sm text-zinc-600 dark:text-zinc-300">
+              <div className="flex flex-wrap items-center gap-2.5 py-1 text-sm text-zinc-600 dark:text-zinc-300">
                 <span className="h-2.5 w-2.5 animate-breathe-dot rounded-full bg-zinc-900 dark:bg-[#ececec]" />
                 <span>Thinking…</span>
+                <WaitClock key={`wait-${ex.id}`} />
               </div>
             )}
 
             {ex.status === "claimed" && (
-              <div className="flex items-center gap-2.5 py-1 text-sm text-emerald-700 dark:text-emerald-300">
+              <div className="flex flex-wrap items-center gap-2.5 py-1 text-sm text-emerald-700 dark:text-emerald-300">
                 {ex.type === "drawing" ? (
                   <Paintbrush className="h-3.5 w-3.5 animate-nib-sketch" />
                 ) : (
@@ -151,6 +195,7 @@ export function AskView({
                     ? "A human is drawing…"
                     : "A human is typing…"}
                 </span>
+                <WaitClock key={`claim-${ex.id}`} />
               </div>
             )}
 
@@ -193,19 +238,41 @@ export function AskView({
                           onClick={() => setLightboxImage(ex.answerImageUrl!)}
                           className="w-full max-w-sm cursor-zoom-in rounded-2xl border border-black/10 bg-[#18181b] transition duration-200 hover:brightness-105 dark:border-white/10"
                         />
-                        <button
-                          type="button"
-                          onClick={() => setLightboxImage(ex.answerImageUrl!)}
-                          aria-label="Expand drawing"
-                          className="absolute right-2.5 top-3 rounded-lg bg-black/60 p-1.5 text-white opacity-0 transition group-hover:opacity-100"
-                        >
-                          <Maximize2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="absolute right-2.5 top-3 flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                          <a
+                            href={ex.answerImageUrl}
+                            download={`notai-${ex.id}.png`}
+                            onClick={(e) => e.stopPropagation()}
+                            title="Download drawing"
+                            aria-label="Download drawing"
+                            className="rounded-lg bg-black/65 p-1.5 text-white hover:bg-black/85"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImage(ex.answerImageUrl!)}
+                            aria-label="Expand drawing"
+                            className="rounded-lg bg-black/65 p-1.5 text-white hover:bg-black/85"
+                          >
+                            <Maximize2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     )}
 
                     {/* Minimal Reactions & Safety Row */}
-                    <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <div className="relative flex flex-wrap items-center gap-1 pt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {burst && burst.exchangeId === ex.id && (
+                        <span
+                          key={burst.key}
+                          aria-hidden="true"
+                          className="animate-float-pop pointer-events-none absolute -top-3 left-32 text-base"
+                        >
+                          {burst.emoji}
+                        </span>
+                      )}
+
                       <span className="mr-2 font-mono text-zinc-400 dark:text-zinc-500">
                         {ex.workerDisplayName ?? "AnonymousHuman"}
                       </span>
@@ -213,16 +280,15 @@ export function AskView({
                       <button
                         type="button"
                         onClick={() =>
-                          thread &&
-                          onReact(
-                            thread.id,
+                          handleReactClick(
                             ex.id,
-                            ex.reaction === "funny" ? null : "funny"
+                            ex.reaction === "funny" ? null : "funny",
+                            "😂"
                           )
                         }
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition active:scale-95 ${
                           ex.reaction === "funny"
-                            ? "bg-black/10 text-zinc-950 dark:bg-white/14 dark:text-white"
+                            ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
                             : "hover:bg-black/5 hover:text-zinc-900 dark:hover:bg-white/6 dark:hover:text-zinc-200"
                         }`}
                       >
@@ -233,16 +299,15 @@ export function AskView({
                       <button
                         type="button"
                         onClick={() =>
-                          thread &&
-                          onReact(
-                            thread.id,
+                          handleReactClick(
                             ex.id,
-                            ex.reaction === "great" ? null : "great"
+                            ex.reaction === "great" ? null : "great",
+                            "👍"
                           )
                         }
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition active:scale-95 ${
                           ex.reaction === "great"
-                            ? "bg-black/10 text-zinc-950 dark:bg-white/14 dark:text-white"
+                            ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
                             : "hover:bg-black/5 hover:text-zinc-900 dark:hover:bg-white/6 dark:hover:text-zinc-200"
                         }`}
                       >
@@ -253,16 +318,15 @@ export function AskView({
                       <button
                         type="button"
                         onClick={() =>
-                          thread &&
-                          onReact(
-                            thread.id,
+                          handleReactClick(
                             ex.id,
-                            ex.reaction === "bad" ? null : "bad"
+                            ex.reaction === "bad" ? null : "bad",
+                            "🫠"
                           )
                         }
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 transition active:scale-95 ${
                           ex.reaction === "bad"
-                            ? "bg-black/10 text-zinc-950 dark:bg-white/14 dark:text-white"
+                            ? "bg-black/10 font-medium text-zinc-950 dark:bg-white/14 dark:text-white"
                             : "hover:bg-black/5 hover:text-zinc-900 dark:hover:bg-white/6 dark:hover:text-zinc-200"
                         }`}
                       >
@@ -316,7 +380,9 @@ export function AskView({
         <div className="mx-auto flex min-h-full w-full max-w-[768px] flex-col">
           {exchanges.length === 0 ? (
             <div className="animate-fade-in-up my-auto flex flex-col items-center py-8 text-center">
-              <NotAiLogo size={42} className="mb-5" />
+              <div className="mb-4">
+                <BunnyWhisper size={46} />
+              </div>
               <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
                 What can I help you with?
               </h1>
@@ -352,9 +418,36 @@ export function AskView({
         </div>
       </div>
 
+      {/* 18+ Onboarding Gate */}
+      {!ageVerified && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+          <div className="animate-pop-spring w-full max-w-sm rounded-3xl border border-black/10 bg-white p-6 text-center shadow-2xl dark:border-white/10 dark:bg-[#171717]">
+            <div className="mx-auto mb-3 flex justify-center">
+              <NotAiLogo size={42} />
+            </div>
+            <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
+              Quick check before you chat
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              NotAI connects you anonymously with real strangers pretending to
+              be AI. You must be <strong>18+</strong> to use NotAI, and please
+              never share personal info.
+            </p>
+            <button
+              type="button"
+              onClick={onConfirmAge}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#10a37f] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0e906f]"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              I&apos;m 18+ · Enter NotAI
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Out-of-credits Full-Screen Card Lock */}
-      {isOutOfCredits && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/90 p-4 backdrop-blur-sm dark:bg-[#212121]/92">
+      {ageVerified && isOutOfCredits && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#f7f6f2]/92 p-4 backdrop-blur-sm dark:bg-[#212121]/92">
           <div className="animate-pop-spring w-full max-w-md rounded-3xl border border-black/10 bg-white p-8 text-center shadow-2xl dark:border-white/10 dark:bg-[#171717]">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
               <Briefcase className="h-6 w-6" />
@@ -425,7 +518,7 @@ export function AskView({
                 </button>
               </div>
 
-              <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-400">
+              <span className="font-mono text-[11px] text-zinc-400">
                 {credits} cr
               </span>
             </div>
